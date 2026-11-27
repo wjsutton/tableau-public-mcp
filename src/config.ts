@@ -5,9 +5,6 @@
  * for customizing server behavior.
  */
 
-import * as os from "os";
-import * as path from "path";
-
 export interface Config {
   /**
    * Maximum number of results to return from API calls
@@ -62,22 +59,6 @@ export interface Config {
    * @default 100
    */
   batchDelayMs: number;
-
-  /**
-   * Directory where files written by tools (saved images, downloaded .twbx
-   * files, extracted workbooks) are stored. Set TABLEAU_MCP_OUTPUT_DIR to a
-   * folder your MCP client / Claude can read (e.g. a shared or mounted
-   * workspace folder) when the default OS temp directory is not accessible.
-   * @default "{os temp dir}/tableau-public-mcp"
-   */
-  outputDir: string;
-
-  /**
-   * Maximum encoded size in bytes for images returned inline by image tools.
-   * Images larger than this are re-compressed / scaled down to fit.
-   * @default 750000 (~1MB once base64 encoded)
-   */
-  maxImageBytes: number;
 }
 
 /**
@@ -105,19 +86,5 @@ export function getConfig(): Config {
     // Pagination settings
     maxConcurrency: parseInt(process.env.MAX_CONCURRENCY || "3", 10),
     batchDelayMs: parseInt(process.env.BATCH_DELAY_MS || "100", 10),
-    // File output / image settings
-    outputDir: process.env.TABLEAU_MCP_OUTPUT_DIR
-      ? path.resolve(process.env.TABLEAU_MCP_OUTPUT_DIR)
-      : path.join(os.tmpdir(), "tableau-public-mcp"),
-    maxImageBytes: parsePositiveInt(process.env.MAX_IMAGE_BYTES, 750_000),
   };
-}
-
-/**
- * Parses a positive integer from an environment variable value,
- * falling back to the default when unset or invalid.
- */
-function parsePositiveInt(value: string | undefined, fallback: number): number {
-  const parsed = parseInt(value || "", 10);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }

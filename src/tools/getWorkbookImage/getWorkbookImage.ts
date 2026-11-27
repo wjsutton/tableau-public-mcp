@@ -2,21 +2,17 @@
  * Get Workbook Image Tool
  *
  * Fetches, resizes, and compresses a Tableau Public visualization image and
- * returns it inline as MCP image content, so the calling client (e.g. Claude)
- * receives the image directly in the tool result. Optionally also saves a copy
- * to disk.
+ * returns it inline as MCP image content. Preserves aspect ratio and text detail.
  */
 
 import { z } from "zod";
-import * as fs from "fs/promises";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { Ok } from "ts-results-es";
 import { Tool } from "../tool.js";
-import { createErrorResult, createImageResult, handleApiError } from "../../utils/errorHandling.js";
-import { fetchAndProcessImage, InMemoryImage } from "../../utils/imageProcessing.js";
-import { ensureTempSubdir, getImagePath, formatFileSize } from "../../utils/fileSystem.js";
-import { booleanParam } from "../../utils/schemaHelpers.js";
+import { createImageResult, createErrorResult, handleApiError } from "../../utils/errorHandling.js";
+import { fetchAndOptimizeImage, ProcessedImage } from "../../utils/imageProcessing.js";
+import { formatFileSize } from "../../utils/fileSystem.js";
 import { getConfig } from "../../config.js";
 
 /**
@@ -53,13 +49,7 @@ const paramsSchema = z.object({
   format: z.enum(["jpeg", "webp", "png"])
     .optional()
     .default("jpeg")
-    .describe("Output image format (default: 'jpeg' for best compression)"),
-  saveToFile: booleanParam()
-    .optional()
-    .default(false)
-    .describe("Also save a copy of the image to disk and return its file path (default: false). " +
-      "The image is always returned inline, so this is only needed if you want a file. " +
-      "Files are written to TABLEAU_MCP_OUTPUT_DIR if set, otherwise the OS temp directory.")
+    .describe("Output image format (default: 'jpeg' for best compression)")
 });
 
 type GetWorkbookImageParams = z.infer<typeof paramsSchema>;
@@ -67,42 +57,41 @@ type GetWorkbookImageParams = z.infer<typeof paramsSchema>;
 /**
  * Factory function to create the getWorkbookImage tool
  *
- * Fetches a Tableau Public visualization image, resizes it to fit within the
- * requested dimensions (aspect ratio preserved), compresses it and returns it
- * as MCP `image` content alongside a JSON metadata block.
+ * This tool fetches a Tableau Public visualization image, resizes it to fit
+ * within specified dimensions (while maintaining aspect ratio), compresses it,
+ * and returns it inline, so clients that can't read the server's filesystem
+ * (e.g. sandboxed Claude, issue #8) can still see it.
  *
- * Returning the image inline (rather than only a file path) means it works
- * even when the MCP server and the AI client do not share a filesystem, e.g.
- * when Claude runs in a sandbox/VM and cannot read the server's temp folder
- * (GitHub issue #8).
- *
- * If the encoded image would exceed MAX_IMAGE_BYTES (default ~750KB, ~1MB as
- * base64) it is re-compressed and scaled down until it fits.
+ * Default settings (768px max dimension, quality 85, JPEG) produce images typically
+ * 150-400KB, preserving text detail important for dashboard analysis.
  *
  * @param server - The MCP server instance
  * @returns Configured Tool instance
  *
  * @example
  * ```typescript
- * // Request
- * { "workbookUrl": "SalesForecastDashboard_2", "viewName": "Dashboard1" }
+ * // Request - fetch optimized image
+ * {
+ *   "workbookUrl": "SalesForecastDashboard_2",
+ *   "viewName": "Dashboard1"
+ * }
  *
- * // Response content
- * [
- *   { "type": "image", "mimeType": "image/jpeg", "data": "<base64>" },
- *   { "type": "text", "text": "{ \"success\": true, \"optimization\": { ... } }" }
- * ]
+ * // Response includes file path and optimization metadata
+ * {
+ *   "success": true,
+ *   "filePath": "/tmp/tableau-public-mcp/images/SalesForecastDashboard_2_Dashboard1_1234567890.jpg",
+ *   "optimization": { ... }
+ * }
  * ```
  */
 export function getWorkbookImageTool(server: Server): Tool<typeof paramsSchema.shape> {
   return new Tool({
     server,
     name: "get_workbook_image",
-    description: "Fetches and optimizes a Tableau Public visualization image and returns it directly as an image " +
-      "in the tool result, so it can be viewed and analyzed immediately with vision capabilities. " +
-      "Scales down images larger than 768px (maintaining aspect ratio) and compresses to roughly 150-400KB, " +
-      "preserving text detail important for dashboard analysis. Also returns metadata about size and compression. " +
-      "Set saveToFile=true to additionally save a copy to disk. " +
+    description: "Fetches and optimizes a Tableau Public visualization image, saving it to the filesystem. " +
+      "Scales down images larger than 768px (maintaining aspect ratio) and compresses to 150-400KB target size. " +
+      "Preserves text detail important for dashboard analysis. " +
+      "Returns the image directly in the tool result, along with metadata about size and compression. " +
       "Requires the workbook repository URL and view name. " +
       "View names should have spaces and periods removed (e.g., 'Dashboard 1' -> 'Dashboard1').",
     paramsSchema: paramsSchema.shape,
@@ -111,36 +100,51 @@ export function getWorkbookImageTool(server: Server): Tool<typeof paramsSchema.s
     },
 
     callback: async (args: GetWorkbookImageParams): Promise<Ok<CallToolResult>> => {
-      // Explicitly parse parameters to ensure type coercion and defaults
+      // Explicitly parse parameters to ensure type coercion
+      const parsed = paramsSchema.parse(args);
+
       const {
         workbookUrl,
         viewName,
-        maxWidth,
-        maxHeight,
-        quality,
-        format,
-        saveToFile
-      } = paramsSchema.parse(args);
+        maxWidth = 768,
+        maxHeight = 768,
+        quality = 85,
+        format = "jpeg"
+      } = parsed;
 
-      const config = getConfig();
+      // Ensure numeric types (defensive check)
+      const width = Number(maxWidth);
+      const height = Number(maxHeight);
+      const qual = Number(quality);
 
-      // Construct the Tableau Public image URL
-      const imageUrl = `${config.baseURL}/views/${workbookUrl}/${viewName}.png?:display_static_image=y&:showVizHome=n`;
+      if (isNaN(width) || isNaN(height) || isNaN(qual)) {
+        return createErrorResult(
+          "Invalid numeric parameters",
+          { maxWidth, maxHeight, quality }
+        );
+      }
 
       try {
         console.error(`[get_workbook_image] Fetching and optimizing image for: ${workbookUrl}/${viewName}`);
-        console.error(`[get_workbook_image] Options: max ${maxWidth}x${maxHeight}, quality=${quality}, format=${format}, maxBytes=${config.maxImageBytes}`);
+        console.error(`[get_workbook_image] Options: max ${width}x${height} (aspect ratio preserved), quality=${qual}, format=${format}`);
 
-        let image: InMemoryImage;
+        const config = getConfig();
+
+        // Construct the Tableau Public image URL
+        const imageUrl = `${config.baseURL}/views/${workbookUrl}/${viewName}.png?:display_static_image=y&:showVizHome=n`;
+
+        console.error(`[get_workbook_image] Fetching from: ${imageUrl}`);
+
+        let result: ProcessedImage;
         try {
-          image = await fetchAndProcessImage(imageUrl, {
-            maxWidth,
-            maxHeight,
-            quality,
-            format,
-            maxBytes: config.maxImageBytes
+          result = await fetchAndOptimizeImage(imageUrl, {
+            maxWidth: width,
+            maxHeight: height,
+            quality: qual,
+            format
           });
         } catch (fetchError) {
+          // Handle specific fetch errors
           if (fetchError instanceof Error) {
             if (fetchError.message.includes("404") || fetchError.message.includes("Not Found")) {
               return createErrorResult(
@@ -148,12 +152,11 @@ export function getWorkbookImageTool(server: Server): Tool<typeof paramsSchema.s
                 {
                   workbookUrl,
                   viewName,
-                  imageUrl,
                   suggestion: "Verify the workbookUrl and viewName are correct. View names should have spaces and periods removed."
                 }
               );
             }
-            if (fetchError.message.toLowerCase().includes("timeout")) {
+            if (fetchError.message.includes("timeout")) {
               return createErrorResult(
                 "Image fetch timed out",
                 {
@@ -167,49 +170,27 @@ export function getWorkbookImageTool(server: Server): Tool<typeof paramsSchema.s
           throw fetchError;
         }
 
-        console.error(`[get_workbook_image] Optimized: ${image.originalSize} -> ${image.processedSize} bytes, ${image.width}x${image.height}`);
-
-        // Optionally persist a copy to disk. A failure here must not lose the
-        // image we already have, so it is reported in the metadata instead.
-        let savedFile: { filePath?: string; saveError?: string } | undefined;
-        if (saveToFile) {
-          const outputPath = getImagePath(workbookUrl, viewName, format);
-          try {
-            await ensureTempSubdir("images");
-            await fs.writeFile(outputPath, image.buffer);
-            savedFile = { filePath: outputPath };
-            console.error(`[get_workbook_image] Saved copy to: ${outputPath}`);
-          } catch (saveError) {
-            const message = saveError instanceof Error ? saveError.message : String(saveError);
-            savedFile = { saveError: `Could not save image to ${outputPath}: ${message}` };
-            console.error(`[get_workbook_image] ${savedFile.saveError}`);
-          }
-        }
+        console.error(`[get_workbook_image] Optimized: ${result.originalSize} -> ${result.processedSize} bytes (${result.compressionRatio.toFixed(1)}x compression)`);
+        console.error(`[get_workbook_image] Dimensions: ${result.width}x${result.height}`);
 
         const metadata = {
           success: true,
           workbookUrl,
           viewName,
           originalUrl: imageUrl,
-          ...(savedFile ?? {}),
           optimization: {
-            originalSize: image.originalSize,
-            originalSizeFormatted: formatFileSize(image.originalSize),
-            processedSize: image.processedSize,
-            processedSizeFormatted: formatFileSize(image.processedSize),
-            compressionRatio: Math.round(image.compressionRatio * 10) / 10,
-            originalDimensions: `${image.originalWidth}x${image.originalHeight}`,
-            finalDimensions: `${image.width}x${image.height}`,
-            wasResized: image.wasResized,
-            reducedToFitSizeLimit: image.reducedToFitSizeLimit,
-            format: image.mimeType,
-            quality: image.qualityUsed ?? null
+            originalSize: result.originalSize,
+            originalSizeFormatted: formatFileSize(result.originalSize),
+            processedSize: result.processedSize,
+            processedSizeFormatted: formatFileSize(result.processedSize),
+            compressionRatio: Math.round(result.compressionRatio * 10) / 10,
+            finalDimensions: `${result.width}x${result.height}`,
+            format: result.mimeType,
+            quality: qual
           },
-          retrievedAt: new Date().toISOString(),
-          note: "The image is included in this tool result."
         };
 
-        return createImageResult(image.buffer.toString("base64"), image.mimeType, metadata);
+        return createImageResult(result.data, result.mimeType, metadata);
 
       } catch (error) {
         return handleApiError(error, `fetching and optimizing image for '${workbookUrl}/${viewName}'`);

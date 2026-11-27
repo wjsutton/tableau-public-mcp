@@ -8,27 +8,11 @@
 import * as os from "os";
 import * as path from "path";
 import * as fs from "fs/promises";
-import { getConfig } from "../config.js";
 
 /**
- * Default base directory for Tableau Public MCP files (OS temp directory).
- * The directory actually used is {@link getTempBaseDir}, which honours the
- * TABLEAU_MCP_OUTPUT_DIR environment variable.
+ * Base directory for all Tableau Public MCP temporary files
  */
 export const TABLEAU_TEMP_DIR = path.join(os.tmpdir(), "tableau-public-mcp");
-
-/**
- * Returns the base directory where tools write files.
- *
- * Defaults to {os temp dir}/tableau-public-mcp. Override with the
- * TABLEAU_MCP_OUTPUT_DIR environment variable so files land somewhere the
- * MCP client (e.g. Claude) can actually read.
- *
- * @returns Absolute path of the base output directory
- */
-export function getTempBaseDir(): string {
-  return getConfig().outputDir;
-}
 
 /**
  * Information about a file in the extracted TWBX
@@ -57,9 +41,8 @@ export type FileCategory = "twb" | "data" | "image" | "other";
  * @returns Path to the temp directory
  */
 export async function ensureTempDir(): Promise<string> {
-  const baseDir = getTempBaseDir();
-  await fs.mkdir(baseDir, { recursive: true });
-  return baseDir;
+  await fs.mkdir(TABLEAU_TEMP_DIR, { recursive: true });
+  return TABLEAU_TEMP_DIR;
 }
 
 /**
@@ -69,7 +52,7 @@ export async function ensureTempDir(): Promise<string> {
  * @returns Full path to the subdirectory
  */
 export async function ensureTempSubdir(subdir: string): Promise<string> {
-  const fullPath = path.join(getTempBaseDir(), subdir);
+  const fullPath = path.join(TABLEAU_TEMP_DIR, subdir);
   await fs.mkdir(fullPath, { recursive: true });
   return fullPath;
 }
@@ -83,7 +66,7 @@ export async function ensureTempSubdir(subdir: string): Promise<string> {
 export function getExtractionPath(workbookName: string): string {
   const timestamp = Date.now();
   const safeName = workbookName.replace(/[^a-zA-Z0-9_-]/g, "_");
-  return path.join(getTempBaseDir(), "extracted", `${safeName}_${timestamp}`);
+  return path.join(TABLEAU_TEMP_DIR, "extracted", `${safeName}_${timestamp}`);
 }
 
 /**
@@ -94,32 +77,7 @@ export function getExtractionPath(workbookName: string): string {
  */
 export function getDownloadPath(workbookName: string): string {
   const safeName = workbookName.replace(/[^a-zA-Z0-9_-]/g, "_");
-  return path.join(getTempBaseDir(), "downloads", `${safeName}.twbx`);
-}
-
-/**
- * Generates the file path for a saved workbook image
- *
- * @param workbookUrl - The workbook repository URL
- * @param viewName - The view name
- * @param format - Image format (jpeg, webp, png)
- * @returns Path where the image should be saved
- */
-export function getImagePath(
-  workbookUrl: string,
-  viewName: string,
-  format: "jpeg" | "webp" | "png"
-): string {
-  const timestamp = Date.now();
-  const safeWorkbook = workbookUrl.replace(/[^a-zA-Z0-9_-]/g, "_");
-  const safeView = viewName.replace(/[^a-zA-Z0-9_-]/g, "_");
-  const extension = format === "jpeg" ? "jpg" : format;
-
-  return path.join(
-    getTempBaseDir(),
-    "images",
-    `${safeWorkbook}_${safeView}_${timestamp}.${extension}`
-  );
+  return path.join(TABLEAU_TEMP_DIR, "downloads", `${safeName}.twbx`);
 }
 
 /**

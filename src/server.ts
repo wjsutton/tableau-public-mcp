@@ -10,6 +10,8 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema
 } from "@modelcontextprotocol/sdk/types.js";
+import { z } from "zod";
+import { zodToJsonSchema } from "zod-to-json-schema";
 import { toolFactories } from "./tools/tools.js";
 
 /**
@@ -71,11 +73,12 @@ function registerTools(server: Server): void {
         tools: tools.map(tool => ({
           name: tool.name,
           description: tool.description,
-          // Proper JSON Schema converted from the tool's full Zod schema.
-          // Previously the raw Zod shape was forwarded (leaking Zod internals)
-          // and every parameter was marked required, including optional ones.
-          inputSchema: tool.getInputSchema(),
-          ...(tool.annotations ? { annotations: tool.annotations } : {})
+          // Same converter/options the MCP SDK uses for Zod v3 schemas (issue #9)
+          inputSchema: zodToJsonSchema(z.object(tool.paramsSchema ?? {}), {
+            strictUnions: true,
+            $refStrategy: "none"
+          }) as { type: "object" },
+          annotations: tool.annotations
         }))
       };
     });
