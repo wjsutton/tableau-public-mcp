@@ -23,7 +23,7 @@ export interface DirectUrlParams {
  * Handles various edge cases:
  * - workbookRepoUrl with or without username prefix
  * - defaultViewRepoUrl with /sheets/ separator or direct view name
- * - Missing optional fields (returns null)
+ * - Missing optional fields or an empty workbook name (returns null)
  *
  * @param params - URL construction parameters
  * @param params.authorProfileName - Author's profile name (username)
@@ -54,10 +54,11 @@ export function constructDirectUrl(params: DirectUrlParams): string | null {
   // Defensive: Handle case where workbookRepoUrl might include username prefix
   // Real API should return just the workbook name, but handle both formats
   // Example: "username/workbook" → "workbook"
-  let workbookName = workbookRepoUrl;
-  if (workbookRepoUrl.includes('/')) {
-    const parts = workbookRepoUrl.split('/');
-    workbookName = parts[parts.length - 1] || workbookRepoUrl;
+  // Use the last non-empty segment so trailing slashes are ignored; if there
+  // is none (e.g. "///"), a valid URL cannot be built.
+  const workbookName = workbookRepoUrl.split('/').filter(Boolean).pop();
+  if (!workbookName) {
+    return null;
   }
 
   // Extract or use provided view name

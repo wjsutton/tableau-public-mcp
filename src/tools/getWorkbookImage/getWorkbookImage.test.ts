@@ -6,20 +6,38 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { z } from "zod";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { getWorkbookImageTool } from "./getWorkbookImage.js";
+import { fetchResizeAndSave } from "../../utils/imageProcessing.js";
 
-// Mock the image processing module
+// Mock the image processing module (the tool saves to disk via fetchResizeAndSave)
 vi.mock("../../utils/imageProcessing.js", () => ({
-  fetchAndOptimizeImage: vi.fn().mockResolvedValue({
-    data: "base64EncodedImageData",
-    mimeType: "image/jpeg",
-    originalSize: 500000,
-    processedSize: 50000,
-    width: 800,
-    height: 600,
-    estimatedTokens: 16625,
-    compressionRatio: 10
-  })
+  fetchResizeAndSave: vi.fn()
 }));
+
+// Avoid touching the real temp directory; keep formatFileSize real
+vi.mock("../../utils/fileSystem.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../utils/fileSystem.js")>();
+  return {
+    ...actual,
+    ensureTempSubdir: vi.fn().mockResolvedValue("/tmp/tableau-public-mcp/images"),
+    getImagePath: vi.fn(
+      (workbookUrl: string, viewName: string, format: string) =>
+        `/tmp/tableau-public-mcp/images/${workbookUrl.replace(/[^a-zA-Z0-9_-]/g, "_")}_${viewName}.${format === "jpeg" ? "jpg" : format}`
+    )
+  };
+});
+
+const mockSavedImage = {
+  filePath: "/tmp/tableau-public-mcp/images/testuser_sales-dashboard_Dashboard1.jpg",
+  mimeType: "image/jpeg",
+  originalSize: 500000,
+  processedSize: 50000,
+  width: 768,
+  height: 576,
+  originalWidth: 1600,
+  originalHeight: 1200,
+  compressionRatio: 10,
+  wasResized: true
+};
 
 describe("getWorkbookImage", () => {
   let server: Server;
@@ -32,12 +50,13 @@ describe("getWorkbookImage", () => {
     );
     tool = getWorkbookImageTool(server);
     vi.clearAllMocks();
+    vi.mocked(fetchResizeAndSave).mockResolvedValue(mockSavedImage);
   });
 
   it("should have correct metadata", () => {
     expect(tool.name).toBe("get_workbook_image");
     expect(tool.description).toContain("Fetches and optimizes");
-    expect(tool.description).toContain("MCP token limits");
+    expect(tool.description).toContain("saving it to the filesystem");
     expect(tool.annotations?.title).toBe("Get Workbook Image");
   });
 
@@ -51,21 +70,18 @@ describe("getWorkbookImage", () => {
     const value = result.unwrap();
     expect(value.isError).toBe(false);
 
-    // Should have image content
-    expect(value.content[0].type).toBe("image");
-    expect((value.content[0] as { data: string }).data).toBe("base64EncodedImageData");
-
-    // Should have metadata text content
-    expect(value.content[1].type).toBe("text");
-    const metadataText = (value.content[1] as { text: string }).text;
-    expect(metadataText).toContain("testuser/sales-dashboard");
-    expect(metadataText).toContain("Dashboard1");
-    expect(metadataText).toContain("optimization");
+    // Should return a single text block describing the saved file
+    expect(value.content[0].type).toBe("text");
+    const metadata = JSON.parse((value.content[0] as { text: string }).text);
+    expect(metadata.success).toBe(true);
+    expect(metadata.filePath).toBe(mockSavedImage.filePath);
+    expect(metadata.workbookUrl).toBe("testuser/sales-dashboard");
+    expect(metadata.viewName).toBe("Dashboard1");
+    expect(metadata.originalUrl).toContain("/views/testuser/sales-dashboard/Dashboard1.png");
+    expect(metadata.optimization).toBeDefined();
   });
 
   it("should accept custom optimization parameters", async () => {
-    const { fetchAndOptimizeImage } = await import("../../utils/imageProcessing.js");
-
     await tool.callback({
       workbookUrl: "user/workbook",
       viewName: "Sheet1",
@@ -75,8 +91,9 @@ describe("getWorkbookImage", () => {
       format: "webp"
     });
 
-    expect(fetchAndOptimizeImage).toHaveBeenCalledWith(
+    expect(fetchResizeAndSave).toHaveBeenCalledWith(
       expect.stringContaining("user/workbook/Sheet1.png"),
+      expect.stringMatching(/\.webp$/),
       {
         maxWidth: 400,
         maxHeight: 300,
@@ -87,25 +104,24 @@ describe("getWorkbookImage", () => {
   });
 
   it("should use default optimization values when not specified", async () => {
-    const { fetchAndOptimizeImage } = await import("../../utils/imageProcessing.js");
-
     await tool.callback({
       workbookUrl: "user/workbook",
       viewName: "Sheet1"
     });
 
-    expect(fetchAndOptimizeImage).toHaveBeenCalledWith(
+    expect(fetchResizeAndSave).toHaveBeenCalledWith(
       expect.any(String),
+      expect.stringMatching(/\.jpg$/),
       {
-        maxWidth: 800,
-        maxHeight: 600,
-        quality: 80,
+        maxWidth: 768,
+        maxHeight: 768,
+        quality: 85,
         format: "jpeg"
       }
     );
   });
 
-  it("should include token information in response metadata", async () => {
+  it("should include optimization information in response metadata", async () => {
     const result = await tool.callback({
       workbookUrl: "user/workbook",
       viewName: "Sheet1"
@@ -113,13 +129,20 @@ describe("getWorkbookImage", () => {
 
     expect(result.isOk()).toBe(true);
     const value = result.unwrap();
-    const metadataText = (value.content[1] as { text: string }).text;
-    const metadata = JSON.parse(metadataText);
+    const metadata = JSON.parse((value.content[0] as { text: string }).text);
 
-    expect(metadata.tokenInfo).toBeDefined();
-    expect(metadata.tokenInfo.estimatedTokens).toBe(16625);
-    expect(metadata.tokenInfo.mcpLimit).toBe(25000);
-    expect(metadata.tokenInfo.withinLimit).toBe(true);
+    expect(metadata.optimization).toEqual({
+      originalSize: 500000,
+      originalSizeFormatted: expect.any(String),
+      processedSize: 50000,
+      processedSizeFormatted: expect.any(String),
+      compressionRatio: 10,
+      originalDimensions: "1600x1200",
+      finalDimensions: "768x576",
+      wasResized: true,
+      format: "image/jpeg",
+      quality: 85
+    });
   });
 
   it("should validate required parameters", () => {
@@ -148,12 +171,12 @@ describe("getWorkbookImage", () => {
       });
     }).toThrow();
 
-    // maxWidth must be <= 1200
+    // maxWidth must be <= 2400
     expect(() => {
       z.object(schema).parse({
         workbookUrl: "test",
         viewName: "test",
-        maxWidth: 2000
+        maxWidth: 3000
       });
     }).toThrow();
 
@@ -177,8 +200,7 @@ describe("getWorkbookImage", () => {
   });
 
   it("should handle 404 errors gracefully", async () => {
-    const { fetchAndOptimizeImage } = await import("../../utils/imageProcessing.js");
-    vi.mocked(fetchAndOptimizeImage).mockRejectedValueOnce(new Error("404 Not Found"));
+    vi.mocked(fetchResizeAndSave).mockRejectedValueOnce(new Error("404 Not Found"));
 
     const result = await tool.callback({
       workbookUrl: "nonexistent/workbook",
@@ -193,8 +215,7 @@ describe("getWorkbookImage", () => {
   });
 
   it("should handle timeout errors gracefully", async () => {
-    const { fetchAndOptimizeImage } = await import("../../utils/imageProcessing.js");
-    vi.mocked(fetchAndOptimizeImage).mockRejectedValueOnce(new Error("timeout exceeded"));
+    vi.mocked(fetchResizeAndSave).mockRejectedValueOnce(new Error("timeout exceeded"));
 
     const result = await tool.callback({
       workbookUrl: "slow/workbook",
@@ -206,5 +227,20 @@ describe("getWorkbookImage", () => {
     expect(value.isError).toBe(true);
     const errorText = (value.content[0] as { text: string }).text;
     expect(errorText).toContain("Image fetch timed out");
+  });
+
+  it("should handle filesystem errors gracefully", async () => {
+    vi.mocked(fetchResizeAndSave).mockRejectedValueOnce(new Error("EACCES: permission denied"));
+
+    const result = await tool.callback({
+      workbookUrl: "user/workbook",
+      viewName: "Sheet1"
+    });
+
+    expect(result.isOk()).toBe(true);
+    const value = result.unwrap();
+    expect(value.isError).toBe(true);
+    const errorText = (value.content[0] as { text: string }).text;
+    expect(errorText).toContain("Failed to save image file");
   });
 });
