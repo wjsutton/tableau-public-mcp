@@ -53,11 +53,11 @@ export function constructDirectUrl(params: DirectUrlParams): string | null {
 
   // Defensive: Handle case where workbookRepoUrl might include username prefix
   // Real API should return just the workbook name, but handle both formats
-  // Example: "username/workbook" → "workbook"
-  let workbookName = workbookRepoUrl;
-  if (workbookRepoUrl.includes('/')) {
-    const parts = workbookRepoUrl.split('/');
-    workbookName = parts[parts.length - 1] || workbookRepoUrl;
+  // Example: "username/workbook" → "workbook", "username/workbook/" → "workbook"
+  // If no non-empty segment exists (e.g. "///"), we cannot build a valid URL.
+  const workbookName = workbookRepoUrl.split('/').filter(Boolean).pop();
+  if (!workbookName) {
+    return null;
   }
 
   // Extract or use provided view name

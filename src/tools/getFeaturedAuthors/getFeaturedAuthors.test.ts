@@ -109,7 +109,7 @@ describe("getFeaturedAuthors", () => {
     );
   });
 
-  it("should fetch tableau ambassadors without pagination parameters", async () => {
+  it("should fetch tableau ambassadors with default pagination parameters", async () => {
     const mockAuthors = {
       authors: [
         { profileName: "ambassador1", bio: "Tableau Ambassador" }
@@ -124,10 +124,10 @@ describe("getFeaturedAuthors", () => {
 
     expect(result.isOk()).toBe(true);
 
-    // CRITICAL: Verify pagination params are NOT passed
+    // Ambassadors use the v2 authors endpoint, which supports pagination
     expect(cachedGet).toHaveBeenCalledWith(
-      "/public/apis/bff/discover/v1/author_channels/tableau-ambassadors-north-america",
-      undefined
+      "/public/apis/bff/discover/v2/authors/tableau-ambassadors-north-america",
+      { startIndex: 0, limit: 12 }
     );
   });
 

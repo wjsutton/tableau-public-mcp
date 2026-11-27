@@ -60,7 +60,7 @@ describe("getUserProfileCategories", () => {
     expect(responseText).toContain("Analytics");
 
     expect(cachedGet).toHaveBeenCalledWith(
-      "/public/apis/bff/v1/author/testuser/categories",
+      "/public/apis/bff/v2/author/testuser/categories",
       { startIndex: 0, pageSize: 500 }
     );
   });
@@ -75,7 +75,7 @@ describe("getUserProfileCategories", () => {
     });
 
     expect(cachedGet).toHaveBeenCalledWith(
-      "/public/apis/bff/v1/author/testuser/categories",
+      "/public/apis/bff/v2/author/testuser/categories",
       { startIndex: 10, pageSize: 50 }
     );
   });

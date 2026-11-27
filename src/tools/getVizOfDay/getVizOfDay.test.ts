@@ -62,7 +62,7 @@ describe("getVizOfDay", () => {
     expect(responseText).toContain("Amazing Dashboard");
 
     expect(cachedGet).toHaveBeenCalledWith(
-      "/public/apis/bff/discover/v1/vizzes/viz-of-the-day",
+      "/public/apis/bff/discover/v2/vizzes/viz-of-the-day",
       { page: 0, limit: 12 }
     );
   });
@@ -77,7 +77,7 @@ describe("getVizOfDay", () => {
 
     // API always uses limit=12 regardless of requested limit
     expect(cachedGet).toHaveBeenCalledWith(
-      "/public/apis/bff/discover/v1/vizzes/viz-of-the-day",
+      "/public/apis/bff/discover/v2/vizzes/viz-of-the-day",
       { page: 2, limit: 12 }
     );
   });
@@ -103,7 +103,7 @@ describe("getVizOfDay", () => {
     const parsedResponse = JSON.parse(value.content[0].text);
 
     // Verify directUrl is present and correctly formatted
-    expect(parsedResponse[0].directUrl).toBe(
+    expect(parsedResponse.vizzes[0].directUrl).toBe(
       "https://public.tableau.com/app/profile/tableau.user/viz/SalesAnalysis_17164464702070/Dashboard"
     );
   });
@@ -114,7 +114,7 @@ describe("getVizOfDay", () => {
         status: 500,
         statusText: "Internal Server Error"
       },
-      config: { url: "/public/apis/bff/discover/v1/vizzes/viz-of-the-day" },
+      config: { url: "/public/apis/bff/discover/v2/vizzes/viz-of-the-day" },
       isAxiosError: true
     };
 

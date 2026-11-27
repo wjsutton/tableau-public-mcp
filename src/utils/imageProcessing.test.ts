@@ -88,7 +88,9 @@ describe("processImageBuffer", () => {
     expect(fitted.qualityUsed).toBeLessThan(90);
     // Aspect ratio is preserved even after scaling down
     expect(fitted.width).toBe(fitted.height);
-  });
+    // Several mozjpeg encodes of a 1200x1200 noise image take ~5s, which is
+    // right at vitest's default timeout and flakes on loaded/CI machines.
+  }, 20_000);
 
   it("scales PNG dimensions down to fit maxBytes", async () => {
     const source = await noisePng(1000, 500);
