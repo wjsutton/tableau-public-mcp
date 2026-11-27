@@ -146,8 +146,8 @@ The server provides 22 tools organised into 6 categories:
 
 | Tool | Description | API Reference |
 |------|-------------|---------------|
-| `get_workbook_image` | Returns URL to full-size PNG screenshot of a visualisation. Requires workbookUrl (e.g., "username/workbook-name") and viewName (sheet/dashboard name). Image displays static visualisation without interactivity | [Workbook Image API](https://github.com/wjsutton/tableau_public_api#workbook-image) |
-| `get_workbook_thumbnail` | Returns URL to thumbnail-sized preview image of a visualisation. Requires workbookUrl and viewName. Smaller file size ideal for gallery views and previews | [Workbook Thumbnail API](https://github.com/wjsutton/tableau_public_api#workbook-thumbnail) |
+| `get_workbook_image` | Returns the visualisation image **inline in the tool result** (MCP image content) so the AI can view it immediately, plus JSON metadata (dimensions, compression). Resized to fit 768px by default (configurable up to 2400px) and compressed to stay within `MAX_IMAGE_BYTES`. Requires workbookUrl and viewName. Optional `saveToFile` also writes a copy to `TABLEAU_MCP_OUTPUT_DIR` | [Workbook Image API](https://github.com/wjsutton/tableau_public_api#workbook-image) |
+| `get_workbook_thumbnail` | Returns the thumbnail image **inline in the tool result** together with its URL. Requires workbookUrl; viewName is auto-resolved from the workbook's default view if omitted. Set `includeImage: false` to only return the URL | [Workbook Thumbnail API](https://github.com/wjsutton/tableau_public_api#workbook-thumbnail) |
 
 ### TWBX Analysis Tools (7)
 
@@ -180,6 +180,10 @@ No environment variables are needed by default. The server supports the followin
 | `LOG_LEVEL` | Logging verbosity (debug, info, warn, error) | `info` |
 | `API_TIMEOUT` | Request timeout in milliseconds | `30000` |
 | `TABLEAU_PUBLIC_BASE_URL` | Base URL for Tableau Public API | `https://public.tableau.com` |
+| `TABLEAU_MCP_OUTPUT_DIR` | Folder where tools write files (downloaded `.twbx` files, extracted workbooks, images saved with `saveToFile`). Point this at a folder your AI client can read if it can't access the OS temp directory | `{OS temp dir}/tableau-public-mcp` |
+| `MAX_IMAGE_BYTES` | Maximum size in bytes of images returned inline by `get_workbook_image` / `get_workbook_thumbnail`. Larger images are re-compressed and scaled down to fit | `750000` (~1MB once base64 encoded) |
+
+> **Images:** `get_workbook_image` and `get_workbook_thumbnail` return the image directly in the tool result, so they work even when the AI client runs in a sandbox or container that can't see the MCP server's filesystem.
 
 ## Development
 

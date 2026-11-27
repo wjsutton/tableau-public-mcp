@@ -9,6 +9,18 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { Ok } from "ts-results-es";
 import { z, ZodRawShape, ZodObject } from "zod";
+import { zodToJsonSchema } from "zod-to-json-schema";
+
+/**
+ * JSON Schema advertised for a tool's input in MCP `tools/list` responses.
+ * MCP requires the root to be an object schema.
+ */
+export interface ToolInputSchema {
+  type: "object";
+  properties?: Record<string, object>;
+  required?: string[];
+  [key: string]: unknown;
+}
 
 /**
  * Parameters for constructing a Tool instance
@@ -140,6 +152,39 @@ export class Tool<Args extends ZodRawShape | undefined> {
     this.zodSchema = (params.paramsSchema
       ? z.object(params.paramsSchema as ZodRawShape)
       : null) as Args extends ZodRawShape ? ZodObject<Args> : null;
+  }
+
+  /**
+   * Returns the JSON Schema for this tool's input, suitable for the
+   * `inputSchema` field of an MCP `tools/list` response.
+   *
+   * Converts the complete Zod object schema (not the raw shape), so that
+   * types, descriptions, constraints and defaults are preserved and only
+   * parameters that are genuinely required (not `.optional()` and not
+   * `.default()`) appear in `required`. Uses the same converter and options
+   * as the MCP SDK's own `McpServer` for Zod v3 schemas.
+   *
+   * @returns JSON Schema object describing the tool's input
+   */
+  public getInputSchema(): ToolInputSchema {
+    if (!this.zodSchema) {
+      return { type: "object", properties: {} };
+    }
+
+    const jsonSchema = zodToJsonSchema(this.zodSchema as ZodObject<ZodRawShape>, {
+      strictUnions: true,
+      pipeStrategy: "input",
+      $refStrategy: "none"
+    }) as Record<string, unknown>;
+
+    // The draft-07 "$schema" marker is noise inside an MCP tool definition
+    delete jsonSchema.$schema;
+
+    return {
+      ...jsonSchema,
+      type: "object",
+      properties: (jsonSchema.properties as Record<string, object> | undefined) ?? {}
+    };
   }
 
   /**

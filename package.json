@@ -1,6 +1,6 @@
 {
   "name": "@wjsutton/tableau-public-mcp-server",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "MCP server for Tableau Public APIs - enables AI applications to interact with Tableau Public content programmatically",
   "type": "module",
   "main": "./build/index.js",
@@ -45,7 +45,8 @@
     "papaparse": "^5.5.3",
     "sharp": "^0.34.5",
     "ts-results-es": "^4.2.0",
-    "zod": "^3.24.1"
+    "zod": "^3.24.1",
+    "zod-to-json-schema": "^3.25.2"
   },
   "devDependencies": {
     "@types/adm-zip": "^0.5.7",
