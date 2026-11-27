@@ -346,7 +346,7 @@ All tools interact with [Tableau Public REST APIs](https://github.com/wjsutton/t
 | User Profiles | `/profile/api/{username}` | User metadata and workbooks |
 | Workbooks | `/public/apis/workbooks` | Workbook listings and details |
 | Social | `/profile/api/followers/` | Followers, following, favourites |
-| Search | `/api/search/query` | Content discovery |
+| Search | `/public/apis/bff/v2/search/query-workbooks`, `/public/apis/bff/v3/search/query-authors` | Content discovery |
 | Discovery | `/public/apis/bff/discover/` | Featured content |
 | Images | `/views/` and `/thumb/views/` | Visualisation media |
 

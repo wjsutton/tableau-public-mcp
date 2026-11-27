@@ -2,7 +2,9 @@
  * Tests for searchVisualizations tool
  *
  * Tests the search functionality against the Tableau Public BFF API.
- * The API endpoint is: /public/apis/bff/v1/search/query-workbooks
+ * The API endpoints (as used by the public.tableau.com web app) are:
+ *   vizzes:  /public/apis/bff/v2/search/query-workbooks
+ *   authors: /public/apis/bff/v3/search/query-authors
  */
 
 import { describe, it, expect, beforeEach, vi } from "vitest";
@@ -63,12 +65,7 @@ function createMockSearchResponse(workbooks: Array<{
         }
       }
     })),
-    totalHits: workbooks.length,
-    facets: {
-      entityType: {
-        WORKBOOKS: workbooks.length
-      }
-    }
+    totalHits: workbooks.length
   };
 }
 
@@ -137,7 +134,7 @@ describe("searchVisualizations", () => {
 
       // Verify correct API endpoint and parameters
       expect(cachedGet).toHaveBeenCalledWith(
-        "/public/apis/bff/v1/search/query-workbooks",
+        "/public/apis/bff/v2/search/query-workbooks",
         {
           query: "COVID",
           type: "vizzes",
@@ -200,19 +197,15 @@ describe("searchVisualizations", () => {
             type: "AUTHORS",
             author: {
               profileName: "dataviz.expert",
-              displayName: "Data Viz Expert",
-              bio: "Tableau Public Ambassador",
-              followerCount: 5000,
-              workbookCount: 45
+              name: "Data Viz Expert",
+              avatarUrl: "https://public.tableau.com/avatar/abc.jpeg",
+              totalNumberOfFollowers: 5000,
+              totalNumberOfFollowing: 10,
+              visibleWorkbookCount: 45
             }
           }
         ],
-        totalHits: 1,
-        facets: {
-          entityType: {
-            AUTHORS: 1
-          }
-        }
+        totalHits: 1
       };
 
       vi.mocked(cachedGet).mockResolvedValueOnce(mockResponse);
@@ -222,7 +215,7 @@ describe("searchVisualizations", () => {
       expect(result.isOk()).toBe(true);
 
       expect(cachedGet).toHaveBeenCalledWith(
-        "/public/apis/bff/v1/search/query-workbooks",
+        "/public/apis/bff/v3/search/query-authors",
         {
           query: "data visualization",
           type: "authors",
@@ -244,7 +237,7 @@ describe("searchVisualizations", () => {
       });
 
       expect(cachedGet).toHaveBeenCalledWith(
-        "/public/apis/bff/v1/search/query-workbooks",
+        "/public/apis/bff/v2/search/query-workbooks",
         expect.objectContaining({
           query: "sales",
           start: 40,
@@ -262,7 +255,7 @@ describe("searchVisualizations", () => {
       });
 
       expect(cachedGet).toHaveBeenCalledWith(
-        "/public/apis/bff/v1/search/query-workbooks",
+        "/public/apis/bff/v2/search/query-workbooks",
         expect.objectContaining({
           query: "finance",
           count: 50,
@@ -281,7 +274,7 @@ describe("searchVisualizations", () => {
       });
 
       expect(cachedGet).toHaveBeenCalledWith(
-        "/public/apis/bff/v1/search/query-workbooks",
+        "/public/apis/bff/v2/search/query-workbooks",
         {
           query: "healthcare",
           type: "vizzes",
@@ -300,7 +293,7 @@ describe("searchVisualizations", () => {
       await tool.callback({ query: "test" });
 
       expect(cachedGet).toHaveBeenCalledWith(
-        "/public/apis/bff/v1/search/query-workbooks",
+        "/public/apis/bff/v2/search/query-workbooks",
         expect.objectContaining({
           language: "en-us"
         })
@@ -316,7 +309,7 @@ describe("searchVisualizations", () => {
       });
 
       expect(cachedGet).toHaveBeenCalledWith(
-        "/public/apis/bff/v1/search/query-workbooks",
+        "/public/apis/bff/v2/search/query-workbooks",
         expect.objectContaining({
           query: "ventas",
           language: "es-es"
@@ -332,7 +325,7 @@ describe("searchVisualizations", () => {
           status: 400,
           statusText: "Bad Request"
         },
-        config: { url: "/public/apis/bff/v1/search/query-workbooks" },
+        config: { url: "/public/apis/bff/v2/search/query-workbooks" },
         isAxiosError: true
       };
 
@@ -351,7 +344,7 @@ describe("searchVisualizations", () => {
           status: 404,
           statusText: "Not Found"
         },
-        config: { url: "/public/apis/bff/v1/search/query-workbooks" },
+        config: { url: "/public/apis/bff/v2/search/query-workbooks" },
         isAxiosError: true
       };
 
@@ -370,7 +363,7 @@ describe("searchVisualizations", () => {
           status: 500,
           statusText: "Internal Server Error"
         },
-        config: { url: "/public/apis/bff/v1/search/query-workbooks" },
+        config: { url: "/public/apis/bff/v2/search/query-workbooks" },
         isAxiosError: true
       };
 
