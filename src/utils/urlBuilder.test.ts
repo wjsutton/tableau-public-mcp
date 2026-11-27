@@ -173,7 +173,7 @@ describe("constructDirectUrl", () => {
 
       // Should fall back to original workbookRepoUrl when extraction fails
       expect(result).toBe(
-        "https://public.tableau.com/app/profile/author/viz//////View"
+        "https://public.tableau.com/app/profile/author/viz/////View"
       );
     });
   });

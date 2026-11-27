@@ -4,7 +4,7 @@
 
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import { getFeaturedAuthorsTool } from "./getFeaturedAuthors.js";
+import { getFeaturedAuthorsTool, FEATURED_AUTHOR_GROUPS } from "./getFeaturedAuthors.js";
 import { cachedGet } from "../../utils/cachedApiClient.js";
 
 vi.mock("../../utils/cachedApiClient.js", () => ({
@@ -109,11 +109,16 @@ describe("getFeaturedAuthors", () => {
     );
   });
 
-  it("should fetch tableau ambassadors without pagination parameters", async () => {
+  it("should fetch tableau ambassadors from the v3 author channel endpoint", async () => {
+    // Live response shape: { contents, startIndex, nextIndex, next, current }
     const mockAuthors = {
-      authors: [
-        { profileName: "ambassador1", bio: "Tableau Ambassador" }
-      ]
+      contents: [
+        { profileName: "ambassador1", name: "Ambassador One", title: "Tableau Ambassador" }
+      ],
+      startIndex: 0,
+      nextIndex: 1,
+      next: 1,
+      current: 0
     };
 
     vi.mocked(cachedGet).mockResolvedValueOnce(mockAuthors);
@@ -123,11 +128,24 @@ describe("getFeaturedAuthors", () => {
     });
 
     expect(result.isOk()).toBe(true);
+    const value = result.unwrap();
+    expect(value.isError).toBe(false);
+    expect(JSON.parse(value.content[0].text).contents[0].profileName).toBe("ambassador1");
 
-    // CRITICAL: Verify pagination params are NOT passed
     expect(cachedGet).toHaveBeenCalledWith(
-      "/public/apis/bff/discover/v1/author_channels/tableau-ambassadors-north-america",
-      undefined
+      "/public/apis/bff/discover/v3/authors/tableau-ambassadors-north-america",
+      { startIndex: 0, limit: 12 }
+    );
+  });
+
+  it.each(FEATURED_AUTHOR_GROUPS)("should map group '%s' to the v3 endpoint", async (group) => {
+    vi.mocked(cachedGet).mockResolvedValueOnce({ contents: [] });
+
+    await tool.callback({ group });
+
+    expect(cachedGet).toHaveBeenCalledWith(
+      `/public/apis/bff/discover/v3/authors/${group}`,
+      { startIndex: 0, limit: 12 }
     );
   });
 
@@ -154,7 +172,7 @@ describe("getFeaturedAuthors", () => {
         status: 404,
         statusText: "Not Found"
       },
-      config: { url: "/public/apis/bff/discover/v1/author_channels/tableau-ambassadors-north-america" },
+      config: { url: "/public/apis/bff/discover/v3/authors/tableau-ambassadors-north-america" },
       isAxiosError: true
     };
 
