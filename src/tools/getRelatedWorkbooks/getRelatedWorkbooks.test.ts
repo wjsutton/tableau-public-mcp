@@ -53,7 +53,7 @@ describe("getRelatedWorkbooks", () => {
     vi.mocked(cachedGet).mockResolvedValueOnce(mockRelated);
 
     const result = await tool.callback({
-      workbookUrl: "testuser/workbook",
+      workbookName: "testuser/workbook",
       count: 2
     });
 
@@ -72,7 +72,7 @@ describe("getRelatedWorkbooks", () => {
   it("should use default count parameter", async () => {
     vi.mocked(cachedGet).mockResolvedValueOnce([]);
 
-    await tool.callback({ workbookUrl: "testuser/workbook" });
+    await tool.callback({ workbookName: "testuser/workbook" });
 
     expect(cachedGet).toHaveBeenCalledWith(
       "/public/apis/bff/workbooks/v2/testuser/workbook/recommended-workbooks",
@@ -92,7 +92,7 @@ describe("getRelatedWorkbooks", () => {
 
     vi.mocked(cachedGet).mockResolvedValueOnce(mockRelated);
 
-    const result = await tool.callback({ workbookUrl: "testuser/workbook" });
+    const result = await tool.callback({ workbookName: "testuser/workbook" });
 
     expect(result.isOk()).toBe(true);
     const value = result.unwrap();

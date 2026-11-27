@@ -140,7 +140,6 @@ describe("searchVisualizations", () => {
         "/public/apis/bff/v1/search/query-workbooks",
         {
           query: "COVID",
-          type: "vizzes",
           count: 20,
           start: 0,
           language: "en-us"
@@ -222,10 +221,9 @@ describe("searchVisualizations", () => {
       expect(result.isOk()).toBe(true);
 
       expect(cachedGet).toHaveBeenCalledWith(
-        "/public/apis/bff/v1/search/query-workbooks",
+        "/public/apis/bff/v1/search/query-authors",
         {
           query: "data visualization",
-          type: "authors",
           count: 20,
           start: 0,
           language: "en-us"
@@ -284,7 +282,6 @@ describe("searchVisualizations", () => {
         "/public/apis/bff/v1/search/query-workbooks",
         {
           query: "healthcare",
-          type: "vizzes",
           count: 25,
           start: 100,
           language: "en-us"

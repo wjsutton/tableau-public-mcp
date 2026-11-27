@@ -108,7 +108,7 @@ describe("getWorkbooksList", () => {
     expect(value.isError).toBe(false);
     // Should return empty array when contents is missing
     const responseText = value.content[0].text;
-    expect(responseText).toContain("Retrieved 0 workbooks");
+    expect(JSON.parse(responseText)).toEqual([]);
   });
 
   it("should handle errors", async () => {
