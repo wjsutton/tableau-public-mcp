@@ -12,6 +12,7 @@ import { Ok } from "ts-results-es";
 import * as path from "path";
 import * as fs from "fs/promises";
 import { Tool } from "../tool.js";
+import { booleanParam } from "../../utils/schemaHelpers.js";
 import { createSuccessResult, createErrorResult } from "../../utils/errorHandling.js";
 import { fileExists, categorizeFile, listFilesRecursive } from "../../utils/fileSystem.js";
 import { profileCsvFiles } from "./csvProfiler.js";
@@ -32,7 +33,7 @@ const paramsSchema = z.object({
   extractionPath: z.string()
     .min(1, "Extraction path cannot be empty")
     .describe("Path to extracted TWBX contents (from unpack_twbx)"),
-  includeImageProfile: z.coerce.boolean()
+  includeImageProfile: booleanParam()
     .optional()
     .default(true)
     .describe("Include image asset inventory (default: true)"),

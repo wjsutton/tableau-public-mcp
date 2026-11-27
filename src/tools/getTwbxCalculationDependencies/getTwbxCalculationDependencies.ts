@@ -12,6 +12,7 @@ import { Ok } from "ts-results-es";
 import * as fs from "fs/promises";
 import * as path from "path";
 import { Tool } from "../tool.js";
+import { booleanParam } from "../../utils/schemaHelpers.js";
 import { createSuccessResult, createErrorResult } from "../../utils/errorHandling.js";
 import { fileExists } from "../../utils/fileSystem.js";
 import {
@@ -28,7 +29,7 @@ const paramsSchema = z.object({
   twbFilePath: z.string()
     .min(1, "TWB file path cannot be empty")
     .describe("Full path to the .twb file (from unpack_twbx extraction)"),
-  includeSourceFields: z.coerce.boolean()
+  includeSourceFields: booleanParam()
     .optional()
     .default(false)
     .describe("Include source/raw fields as roots in the dependency tree (default: false)")
