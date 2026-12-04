@@ -9,6 +9,7 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { Ok } from "ts-results-es";
 import { z, ZodRawShape, ZodObject } from "zod";
+import { zodToJsonSchema } from "zod-to-json-schema";
 
 /**
  * Parameters for constructing a Tool instance
@@ -140,6 +141,41 @@ export class Tool<Args extends ZodRawShape | undefined> {
     this.zodSchema = (params.paramsSchema
       ? z.object(params.paramsSchema as ZodRawShape)
       : null) as Args extends ZodRawShape ? ZodObject<Args> : null;
+  }
+
+  /**
+   * JSON Schema for the tool's input, as advertised in `tools/list`.
+   *
+   * Converts the full Zod object schema (not the raw shape) so that
+   * property types are plain JSON Schema and optional or defaulted
+   * parameters are left out of `required`.
+   */
+  public get inputSchema(): {
+    type: "object";
+    properties: Record<string, unknown>;
+    required?: string[];
+    [key: string]: unknown;
+  } {
+    if (!this.zodSchema) {
+      return { type: "object", properties: {} };
+    }
+    const converted = zodToJsonSchema(this.zodSchema as ZodObject<ZodRawShape>, {
+      target: "jsonSchema7",
+      $refStrategy: "none"
+    }) as {
+      properties?: Record<string, unknown>;
+      required?: string[];
+      [key: string]: unknown;
+    };
+    const { properties, required, ...rest } = converted;
+    delete rest.$schema;
+    delete rest.type;
+    return {
+      type: "object",
+      properties: properties ?? {},
+      ...(required && required.length > 0 ? { required } : {}),
+      ...rest
+    };
   }
 
   /**
