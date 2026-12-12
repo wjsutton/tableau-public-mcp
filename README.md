@@ -140,7 +140,7 @@ The server provides 22 tools organised into 6 categories:
 |------|-------------|---------------|
 | `search_visualizations` | Returns ranked search results for visualisations or authors matching the query. Supports type filtering (vizzes/authors), pagination (max 20 per request), and returns titles, authors, view counts, thumbnails, and URLs | [Search API](https://github.com/wjsutton/tableau_public_api#search-workbooks--authors) |
 | `get_viz_of_day` | Returns paginated list of Tableau Public's featured Viz of the Day winners with titles, authors, descriptions, publication dates, view counts, and workbook URLs. Supports pagination (max 12 per page) | [VOTD API](https://github.com/wjsutton/tableau_public_api#votd-dashboards) |
-| `get_featured_authors` | Returns list of featured authors (Hall of Fame Visionaries, Tableau Visionaries, or Ambassadors) with profile information, workbook counts, follower counts, and featured workbooks | [Featured Authors API](https://github.com/wjsutton/tableau_public_api#hall-of-fame-visionaries--tableau-visionaries--tableau-ambassadors-north-america) |
+| `get_featured_authors` | Returns list of featured authors (Hall of Fame Visionaries, Tableau Visionaries, Tableau Ambassadors North America / Asia Pacific, or Featured Authors) with profile information, workbook counts, follower counts, and featured workbooks | [Featured Authors API](https://github.com/wjsutton/tableau_public_api#hall-of-fame-visionaries--tableau-visionaries--tableau-ambassadors-north-america) |
 
 ### Media Tools (2)
 
@@ -350,7 +350,7 @@ All tools interact with [Tableau Public REST APIs](https://github.com/wjsutton/t
 | User Profiles | `/profile/api/{username}` | User metadata and workbooks |
 | Workbooks | `/public/apis/workbooks` | Workbook listings and details |
 | Social | `/profile/api/followers/` | Followers, following, favourites |
-| Search | `/api/search/query` | Content discovery |
+| Search | `/public/apis/bff/v2/search/query-workbooks`, `/public/apis/bff/v3/search/query-authors` | Content discovery |
 | Discovery | `/public/apis/bff/discover/` | Featured content |
 | Images | `/views/` and `/thumb/views/` | Visualisation media |
 

@@ -53,7 +53,7 @@ describe("getRelatedWorkbooks", () => {
     vi.mocked(cachedGet).mockResolvedValueOnce(mockRelated);
 
     const result = await tool.callback({
-      workbookName: "workbook",
+      workbookName: "RunningforOlympicGold",
       count: 2
     });
 
@@ -64,7 +64,7 @@ describe("getRelatedWorkbooks", () => {
     expect(responseText).toContain("Similar Dashboard 1");
 
     expect(cachedGet).toHaveBeenCalledWith(
-      "/public/apis/bff/workbooks/v2/workbook/recommended-workbooks",
+      "/public/apis/bff/workbooks/v2/RunningforOlympicGold/recommended-workbooks",
       { count: 2 }
     );
   });
@@ -72,10 +72,10 @@ describe("getRelatedWorkbooks", () => {
   it("should use default count parameter", async () => {
     vi.mocked(cachedGet).mockResolvedValueOnce([]);
 
-    await tool.callback({ workbookName: "workbook" });
+    await tool.callback({ workbookName: "RunningforOlympicGold" });
 
     expect(cachedGet).toHaveBeenCalledWith(
-      "/public/apis/bff/workbooks/v2/workbook/recommended-workbooks",
+      "/public/apis/bff/workbooks/v2/RunningforOlympicGold/recommended-workbooks",
       { count: 10 }
     );
   });
@@ -92,7 +92,7 @@ describe("getRelatedWorkbooks", () => {
 
     vi.mocked(cachedGet).mockResolvedValueOnce(mockRelated);
 
-    const result = await tool.callback({ workbookName: "workbook" });
+    const result = await tool.callback({ workbookName: "RunningforOlympicGold" });
 
     expect(result.isOk()).toBe(true);
     const value = result.unwrap();
@@ -117,7 +117,7 @@ describe("getRelatedWorkbooks", () => {
 
     vi.mocked(cachedGet).mockRejectedValueOnce(error);
 
-    const result = await tool.callback({ workbookName: "nonexistent" });
+    const result = await tool.callback({ workbookName: "NonexistentWorkbook" });
 
     expect(result.isOk()).toBe(true);
     const value = result.unwrap();

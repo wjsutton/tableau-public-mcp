@@ -44,6 +44,10 @@ const paramsSchema = z.object({
     .describe("Language for search results (default: en-us)")
 });
 
+/** Search endpoints used by the Tableau Public web app */
+export const SEARCH_WORKBOOKS_ENDPOINT = "/public/apis/bff/v2/search/query-workbooks";
+export const SEARCH_AUTHORS_ENDPOINT = "/public/apis/bff/v3/search/query-authors";
+
 type SearchVisualizationsParams = z.infer<typeof paramsSchema>;
 
 /**
@@ -104,18 +108,21 @@ export function searchVisualizationsTool(server: Server): Tool<typeof paramsSche
           console.error(`[search_visualizations] Searching for ${type}: "${query}" (start=${start}, count=${count})`);
         }
 
-        // Call Tableau Public API with caching
-        // Use separate endpoints based on search type
+        // Call Tableau Public API with caching.
+        // These are the endpoints the public.tableau.com web app uses (verified 2026-11):
+        // workbooks are on v2 and authors on v3; the older v1 paths return 404.
+        // Response shape: { results: [{ workbook | author, type }], totalHits }
         const endpoint = type === "vizzes"
-          ? "/public/apis/bff/v1/search/query-workbooks"
-          : "/public/apis/bff/v1/search/query-authors";
+          ? SEARCH_WORKBOOKS_ENDPOINT
+          : SEARCH_AUTHORS_ENDPOINT;
 
-        const data = await cachedGet<{ results?: unknown[] }>(
+        const data = await cachedGet<{ results?: unknown[]; totalHits?: number }>(
           endpoint,
           {
             query,
             count,
             start,
+            type,
             language
           }
         );
