@@ -829,8 +829,9 @@ Quick reference for common Tableau Public API patterns:
 | User Profile | `/profile/api/{username}` | username |
 | Workbooks List | `/public/apis/workbooks` | profileName, start, count |
 | Workbook Details | `/profile/api/single_workbook/{url}` | workbookUrl |
-| Search | `/api/search/query` | query, count, type |
-| VOTD | `/public/apis/bff/discover/v1/vizzes/viz-of-the-day` | page, limit |
+| Search (vizzes) | `/public/apis/bff/v2/search/query-workbooks` | query, count, start, type |
+| Search (authors) | `/public/apis/bff/v3/search/query-authors` | query, count, start, type |
+| VOTD | `/public/apis/bff/discover/v2/vizzes/viz-of-the-day` | startIndex (item offset), limit (1 or 12) |
 | Followers | `/profile/api/followers/{username}` | username, count, index |
 | Images | `/views/{workbook}/{view}.png` | workbook, view |
 

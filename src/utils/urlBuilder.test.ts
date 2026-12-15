@@ -171,9 +171,19 @@ describe("constructDirectUrl", () => {
         defaultViewRepoUrl: "Workbook/sheets/View"
       });
 
-      // Should fall back to original workbookRepoUrl when extraction fails
+      // No usable workbook name, so a valid URL cannot be built
+      expect(result).toBeNull();
+    });
+
+    it("should ignore a trailing slash in workbookRepoUrl", () => {
+      const result = constructDirectUrl({
+        authorProfileName: "author",
+        workbookRepoUrl: "author/Workbook/",
+        defaultViewRepoUrl: "Workbook/sheets/View"
+      });
+
       expect(result).toBe(
-        "https://public.tableau.com/app/profile/author/viz//////View"
+        "https://public.tableau.com/app/profile/author/viz/Workbook/View"
       );
     });
   });
