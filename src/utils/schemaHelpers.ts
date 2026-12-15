@@ -14,7 +14,7 @@ import { z } from "zod";
  *
  * @returns Zod schema producing a boolean
  */
-export function booleanParam(): z.ZodEffects<z.ZodBoolean, boolean, unknown> {
+export function booleanParam(): z.ZodType<boolean, unknown> {
   return z.preprocess((value) => {
     if (typeof value === "string") {
       const normalized = value.trim().toLowerCase();

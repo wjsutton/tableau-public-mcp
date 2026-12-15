@@ -8,8 +8,10 @@
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { Ok } from "ts-results-es";
-import { z, ZodRawShape, ZodObject } from "zod";
-import { zodToJsonSchema } from "zod-to-json-schema";
+import { z, ZodObject } from "zod";
+
+/** Zod object shape (the argument to `z.object()`) */
+type ZodRawShape = z.ZodRawShape;
 
 /**
  * JSON Schema advertised for a tool's input in MCP `tools/list` responses.
@@ -161,8 +163,8 @@ export class Tool<Args extends ZodRawShape | undefined> {
    * Converts the complete Zod object schema (not the raw shape), so that
    * types, descriptions, constraints and defaults are preserved and only
    * parameters that are genuinely required (not `.optional()` and not
-   * `.default()`) appear in `required`. Uses the same converter and options
-   * as the MCP SDK's own `McpServer` for Zod v3 schemas.
+   * `.default()`) appear in `required`. Uses Zod's built-in
+   * `z.toJSONSchema`, the same converter the MCP SDK uses for Zod v4 schemas.
    *
    * @returns JSON Schema object describing the tool's input
    */
@@ -171,10 +173,18 @@ export class Tool<Args extends ZodRawShape | undefined> {
       return { type: "object", properties: {} };
     }
 
-    const jsonSchema = zodToJsonSchema(this.zodSchema as ZodObject<ZodRawShape>, {
-      strictUnions: true,
-      pipeStrategy: "input",
-      $refStrategy: "none"
+    const jsonSchema = z.toJSONSchema(this.zodSchema as ZodObject<ZodRawShape>, {
+      target: "draft-7",
+      io: "input",
+      reused: "inline",
+      override: ({ zodSchema, jsonSchema }) => {
+        // Zod drops `.default()` when it wraps a preprocess pipe (booleanParam),
+        // so restore it to keep advertising defaults to clients.
+        const def = zodSchema._zod.def;
+        if (def.type === "default" && jsonSchema.default === undefined) {
+          jsonSchema.default = def.defaultValue;
+        }
+      }
     }) as Record<string, unknown>;
 
     // The draft-07 "$schema" marker is noise inside an MCP tool definition
@@ -183,6 +193,8 @@ export class Tool<Args extends ZodRawShape | undefined> {
     return {
       ...jsonSchema,
       type: "object",
+      // Zod strips unknown keys; advertise that as before (zod v3 behaviour)
+      additionalProperties: false,
       properties: (jsonSchema.properties as Record<string, object> | undefined) ?? {}
     };
   }
