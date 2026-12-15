@@ -1,0 +1,7 @@
+{
+  "name": "lodash.isequal",
+  "version": "4.5.1",
+  "description": "Local shim replacing the deprecated lodash.isequal with node:util isDeepStrictEqual",
+  "main": "index.js",
+  "license": "MIT"
+}
