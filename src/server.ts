@@ -71,11 +71,8 @@ function registerTools(server: Server): void {
         tools: tools.map(tool => ({
           name: tool.name,
           description: tool.description,
-          inputSchema: {
-            type: "object" as const,
-            properties: tool.paramsSchema,
-            required: Object.keys(tool.paramsSchema || {})
-          }
+          inputSchema: tool.inputSchema,
+          ...(tool.annotations ? { annotations: tool.annotations } : {})
         }))
       };
     });
