@@ -34,7 +34,7 @@ export function createServer(): Server {
   const server = new Server(
     {
       name: "tableau-public-mcp-server",
-      version: "1.0.0"
+      version: "1.1.0"
     },
     {
       capabilities: {
@@ -71,11 +71,11 @@ function registerTools(server: Server): void {
         tools: tools.map(tool => ({
           name: tool.name,
           description: tool.description,
-          inputSchema: {
-            type: "object" as const,
-            properties: tool.paramsSchema,
-            required: Object.keys(tool.paramsSchema || {})
-          }
+          // Proper JSON Schema converted from the tool's full Zod schema.
+          // Previously the raw Zod shape was forwarded (leaking Zod internals)
+          // and every parameter was marked required, including optional ones.
+          inputSchema: tool.getInputSchema(),
+          ...(tool.annotations ? { annotations: tool.annotations } : {})
         }))
       };
     });

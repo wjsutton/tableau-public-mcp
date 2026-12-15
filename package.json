@@ -1,6 +1,6 @@
 {
   "name": "@wjsutton/tableau-public-mcp-server",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "MCP server for Tableau Public APIs - enables AI applications to interact with Tableau Public content programmatically",
   "type": "module",
   "main": "./build/index.js",
@@ -48,14 +48,15 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/adm-zip": "^0.5.7",
     "@types/node": "^20.19.27",
     "@types/papaparse": "^5.5.2",
     "@typescript-eslint/eslint-plugin": "^8.18.2",
     "@typescript-eslint/parser": "^8.18.2",
     "@vitest/coverage-v8": "^4.0.16",
-    "eslint": "^9.18.0",
-    "globals": "^17.0.0",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
     "typescript": "^5.7.2",
     "vitest": "^4.0.16"
   },
@@ -64,6 +65,8 @@
   },
   "overrides": {
     "unzipper": "^0.12.5",
-    "uuid": "^11.1.1"
+    "uuid": "^11.1.1",
+    "glob": "^15.0.5",
+    "lodash.isequal": "npm:fast-deep-equal@^3.1.3"
   }
 }

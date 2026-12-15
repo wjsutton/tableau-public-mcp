@@ -140,14 +140,14 @@ The server provides 22 tools organised into 6 categories:
 |------|-------------|---------------|
 | `search_visualizations` | Returns ranked search results for visualisations or authors matching the query. Supports type filtering (vizzes/authors), pagination (max 20 per request), and returns titles, authors, view counts, thumbnails, and URLs | [Search API](https://github.com/wjsutton/tableau_public_api#search-workbooks--authors) |
 | `get_viz_of_day` | Returns paginated list of Tableau Public's featured Viz of the Day winners with titles, authors, descriptions, publication dates, view counts, and workbook URLs. Supports pagination (max 12 per page) | [VOTD API](https://github.com/wjsutton/tableau_public_api#votd-dashboards) |
-| `get_featured_authors` | Returns list of featured authors (Hall of Fame Visionaries, Tableau Visionaries, or Ambassadors) with profile information, workbook counts, follower counts, and featured workbooks | [Featured Authors API](https://github.com/wjsutton/tableau_public_api#hall-of-fame-visionaries--tableau-visionaries--tableau-ambassadors-north-america) |
+| `get_featured_authors` | Returns list of featured authors (Hall of Fame Visionaries, Tableau Visionaries, Tableau Ambassadors North America / Asia Pacific, or Featured Authors) with profile information, workbook counts, follower counts, and featured workbooks | [Featured Authors API](https://github.com/wjsutton/tableau_public_api#hall-of-fame-visionaries--tableau-visionaries--tableau-ambassadors-north-america) |
 
 ### Media Tools (2)
 
 | Tool | Description | API Reference |
 |------|-------------|---------------|
-| `get_workbook_image` | Returns URL to full-size PNG screenshot of a visualisation. Requires workbookUrl (e.g., "username/workbook-name") and viewName (sheet/dashboard name). Image displays static visualisation without interactivity | [Workbook Image API](https://github.com/wjsutton/tableau_public_api#workbook-image) |
-| `get_workbook_thumbnail` | Returns URL to thumbnail-sized preview image of a visualisation. Requires workbookUrl and viewName. Smaller file size ideal for gallery views and previews | [Workbook Thumbnail API](https://github.com/wjsutton/tableau_public_api#workbook-thumbnail) |
+| `get_workbook_image` | Returns the visualisation image **inline in the tool result** (MCP image content) so the AI can view it immediately, plus JSON metadata (dimensions, compression). Resized to fit 768px by default (configurable up to 2400px) and compressed to stay within `MAX_IMAGE_BYTES`. Requires workbookUrl and viewName. Optional `saveToFile` also writes a copy to `TABLEAU_MCP_OUTPUT_DIR` | [Workbook Image API](https://github.com/wjsutton/tableau_public_api#workbook-image) |
+| `get_workbook_thumbnail` | Returns the thumbnail image **inline in the tool result** together with its URL. Requires workbookUrl; viewName is auto-resolved from the workbook's default view if omitted. Set `includeImage: false` to only return the URL | [Workbook Thumbnail API](https://github.com/wjsutton/tableau_public_api#workbook-thumbnail) |
 
 ### TWBX Analysis Tools (7)
 
@@ -180,6 +180,10 @@ No environment variables are needed by default. The server supports the followin
 | `LOG_LEVEL` | Logging verbosity (debug, info, warn, error) | `info` |
 | `API_TIMEOUT` | Request timeout in milliseconds | `30000` |
 | `TABLEAU_PUBLIC_BASE_URL` | Base URL for Tableau Public API | `https://public.tableau.com` |
+| `TABLEAU_MCP_OUTPUT_DIR` | Folder where tools write files (downloaded `.twbx` files, extracted workbooks, images saved with `saveToFile`). Point this at a folder your AI client can read if it can't access the OS temp directory | `{OS temp dir}/tableau-public-mcp` |
+| `MAX_IMAGE_BYTES` | Maximum size in bytes of images returned inline by `get_workbook_image` / `get_workbook_thumbnail`. Larger images are re-compressed and scaled down to fit | `750000` (~1MB once base64 encoded) |
+
+> **Images:** `get_workbook_image` and `get_workbook_thumbnail` return the image directly in the tool result, so they work even when the AI client runs in a sandbox or container that can't see the MCP server's filesystem.
 
 ## Development
 
@@ -346,7 +350,7 @@ All tools interact with [Tableau Public REST APIs](https://github.com/wjsutton/t
 | User Profiles | `/profile/api/{username}` | User metadata and workbooks |
 | Workbooks | `/public/apis/workbooks` | Workbook listings and details |
 | Social | `/profile/api/followers/` | Followers, following, favourites |
-| Search | `/api/search/query` | Content discovery |
+| Search | `/public/apis/bff/v2/search/query-workbooks`, `/public/apis/bff/v3/search/query-authors` | Content discovery |
 | Discovery | `/public/apis/bff/discover/` | Featured content |
 | Images | `/views/` and `/thumb/views/` | Visualisation media |
 

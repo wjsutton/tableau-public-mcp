@@ -52,6 +52,14 @@ const paramsSchema = z.object({
     .describe("Filter results to a specific year (e.g., 2024). Use with filterMonth.")
 });
 
+/**
+ * VOTD endpoint used by the public.tableau.com web app (verified 2026-11).
+ * Paginates by item offset (`startIndex`); a `page` param is silently ignored,
+ * and `limit` must be exactly 1 or 12 (anything else returns HTTP 400).
+ */
+export const VOTD_ENDPOINT = "/public/apis/bff/discover/v2/vizzes/viz-of-the-day";
+export const VOTD_PAGE_SIZE = 12;
+
 type GetVizOfDayParams = z.infer<typeof paramsSchema>;
 
 /**
@@ -108,13 +116,12 @@ export function getVizOfDayTool(server: Server): Tool<typeof paramsSchema.shape>
             console.error(`[get_viz_of_day] Fetching ${maxResults} VOTD entries with parallel pagination`);
           }
 
-          // API returns object with 'contents' array: { current, next, contents: [...] }
-          // Also API requires limit=12 exactly
+          // API returns { startIndex, nextIndex, contents: [...] } and only accepts limit=1 or 12
           const allVizzes = await paginateByPageParallel(
             async (pageNum: number, _pageLimit: number) => {
               const data = await cachedGet<unknown>(
-                "/public/apis/bff/discover/v2/vizzes/viz-of-the-day",
-                { page: pageNum, limit: 12 }
+                VOTD_ENDPOINT,
+                { startIndex: pageNum * VOTD_PAGE_SIZE, limit: VOTD_PAGE_SIZE }
               );
               // Add defensive check for non-array responses
               if (Array.isArray(data)) {
@@ -125,7 +132,7 @@ export function getVizOfDayTool(server: Server): Tool<typeof paramsSchema.shape>
               return [];
             },
             maxResults,
-            { maxResults, pageSize: 12 }
+            { maxResults, pageSize: VOTD_PAGE_SIZE }
           );
 
           // Apply date filter if specified
@@ -174,14 +181,14 @@ export function getVizOfDayTool(server: Server): Tool<typeof paramsSchema.shape>
         }
 
         // Single page request with caching
-        // API returns object with 'contents' array: { current, next, contents: [...] }
+        // API returns { startIndex, nextIndex, contents: [...] }
         if (config.logLevel === "debug") {
           console.error(`[get_viz_of_day] Fetching VOTD winners (page=${page})`);
         }
 
         const data = await cachedGet<unknown>(
-          "/public/apis/bff/discover/v2/vizzes/viz-of-the-day",
-          { page, limit: 12 }
+          VOTD_ENDPOINT,
+          { startIndex: page * VOTD_PAGE_SIZE, limit: VOTD_PAGE_SIZE }
         );
 
         // Apply defensive type checking and date filter if specified
